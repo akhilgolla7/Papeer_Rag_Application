@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "arxiv>=4.0.0",
+    "chromadb>=1.5.9",
+    "deepeval>=4.0.7",
     "ipykernel>=7.3.0",
     "langchain-classic>=1.0.8",
     "langchain-community>=0.4.2",
