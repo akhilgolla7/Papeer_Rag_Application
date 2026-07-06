@@ -18,3 +18,13 @@ checkpoints.db-shm
 checkpoints.db-wal
 embedding_cache/
 session.json
+
+# Evaluation runtime artifacts
+eval_checkpoints.db
+eval_checkpoints.db-shm
+eval_checkpoints.db-wal
+eval_results.json
+.deepeval/
+
+# macOS
+.DS_Store
