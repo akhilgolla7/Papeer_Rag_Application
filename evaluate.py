@@ -233,3 +233,94 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+#Note: for Relevancy here we are checking by combining all the documents, but you can check each chink after retrival, it improves latency but noise will be removed.
+    """
+    ContextualRelevancyMetric = (sentences in context
+   that are relevant to the input) / (total
+  sentences in context). A 0.65 means ~35% of what
+  your retriever returns is noise. The likely
+  culprits and fixes, in order of expected impact:
+
+  1. Chunks are too large — biggest single lever
+
+  CHUNK_SIZE=1000 with CHUNK_OVERLAP=200
+  (backend/paper_loader.py:13-14) means each
+  retrieved chunk carries a lot of unrelated
+  sentences that drag the score down. Try 500 / 100
+   (or even 350 / 50) for research-report content:
+
+  CHUNK_SIZE = 500
+  CHUNK_OVERLAP = 100
+
+  Expect the biggest single-step improvement here.
+  Regenerate goldens.json after changing.
+
+  2. Retrieve fewer chunks
+
+  Right now the agent LLM picks k; if it picks 4–5
+  you're diluting. Two options:
+  - Cap the schema at k=3 in RetriverInput so the
+  agent can't over-fetch. 
+  - Or drop vector_store.search's default from k=4
+  to k=3 (backend/vector_store.py:120).
+  
+  3. Add a reranker between retrieval and answer
+
+  Retrieve top-8 with dense embeddings, then rerank
+   with a cross-encoder or LLM, keep top-3.
+  Cheapest option is Cohere Rerank or a small
+  LLM-judge step. This is the single most effective
+   fix for "chunks look related but aren't tightly
+  relevant":
+
+  # after vs_search returns docs
+  from langchain.retrievers.document_compressors
+  import LLMChainFilter
+  filtered = LLMChainFilter.from_llm(llm).compress_
+  documents(docs, query)
+
+  4. Use MMR instead of pure similarity
+
+  similarity_search returns near-duplicates when
+  overlap is high. Switch to Maximal Marginal
+  Relevance to diversify:
+
+  # backend/vector_store.py:129
+  return get_vectorstore(session_id).max_marginal_r
+  elevance_search(
+      query, k=k, fetch_k=k*3, lambda_mult=0.5
+  )
+
+  5. Upgrade the embedding model
+
+  text-embedding-3-small is fine but
+  text-embedding-3-large (3072-dim) meaningfully
+  improves retrieval precision. Would need to drop
+  the collection and re-embed (also bump
+  EMBEDDING_DIM = 3072 in vector_store.py:15).
+
+  6. Structure-aware chunking for PDFs
+
+  The generic RecursiveCharacterTextSplitter cuts
+  across sections. For research reports, a
+  heading-aware splitter (or PyMuPDF's
+  page/paragraph structure) keeps chunks
+  semantically cohesive — less noise per chunk.
+
+  7. Query-side: don't append the suffix
+
+  evaluate.py:105 adds " as per the report in 
+  knowledge base" to every query. That extra phrase
+   gets embedded too and pulls the vector toward
+  generic report-language chunks. Drop it and let
+  your router handle intent.
+
+  Recommended quick pass
+
+  Do 1 + 2 + 4 first — they're all sub-15-minute
+  changes. If you're still under 0.7 after that,
+  add 3 (reranker). I'd hold off on 5 (re-embedding
+   cost) until you've exhausted the free wins.
+
+    """
